@@ -61,7 +61,7 @@ dropzone.addEventListener('drop', (e) => {
 });
 
 function handleFile(file) {
-  if (!file || file.type !== 'application/pdf') {
+  if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
     setStatus('कृपया फक्त PDF फाईल निवडा.', 'err');
     return;
   }
@@ -133,7 +133,7 @@ function renderPreview() {
 [layoutEl, orientationEl, duplexEl, flipModeEl].forEach(input => input.addEventListener('change', renderPreview));
 renderPreview();
 
-// Generate High-Quality PDF & Preview
+// Generate High-Quality PDF & Preview (Blank-Page Safe)
 generateBtn.addEventListener('click', async () => {
   if (!selectedFile) {
     setStatus('कृपया आधी वरच्या प्लस (＋) बटणावरून PDF निवडा.', 'err');
@@ -146,7 +146,7 @@ generateBtn.addEventListener('click', async () => {
 
   generateBtn.disabled = true;
   progressWrap.hidden = false;
-  progressBar.style.width = '15%';
+  progressBar.style.width = '10%';
   setStatus('PDF वाचली जात आहे...', 'info');
   resultSection.hidden = true;
 
@@ -169,18 +169,34 @@ generateBtn.addEventListener('click', async () => {
     const cellH = (A4_H - margin * 2 - gap * (rows - 1)) / rows;
 
     const bytes = await selectedFile.arrayBuffer();
-    const srcDoc = await PDFLib.PDFDocument.load(bytes);
+    const srcDoc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
     const totalSrc = srcDoc.getPageCount();
-    progressBar.style.width = '35%';
+    progressBar.style.width = '25%';
 
     const outDoc = await PDFLib.PDFDocument.create();
     const font = showPageNum ? await outDoc.embedFont(PDFLib.StandardFonts.HelveticaBold) : null;
-    const embedded = await outDoc.embedPdf(srcDoc, srcDoc.getPageIndices());
     const borderColor = PDFLib.rgb(0.55, 0.55, 0.55);
     const numColor = PDFLib.rgb(0.15, 0.15, 0.15);
 
-    progressBar.style.width = '60%';
-    setStatus('हाय-क्वालिटी A4 पेजेस तयार होत आहेत...', 'info');
+    // Embed each page safely so blank/missing-content pages become empty boxes without crashing
+    const embedded = [];
+    let skippedCount = 0;
+
+    for (let i = 0; i < totalSrc; i++) {
+      try {
+        const [embPage] = await outDoc.embedPdf(srcDoc, [i]);
+        embedded.push(embPage);
+      } catch (err) {
+        console.warn(`पान ${i + 1} कोरे किंवा एम्बेड न होणारे असल्याने रिकामा बॉक्स ठेवला आहे.`);
+        embedded.push(null);
+        skippedCount++;
+      }
+      if (i % 5 === 0 || i === totalSrc - 1) {
+        const pct = 25 + Math.round(((i + 1) / totalSrc) * 45);
+        progressBar.style.width = `${pct}%`;
+        setStatus(`पेजेस प्रोसेस होत आहेत (${i + 1}/${totalSrc})...`, 'info');
+      }
+    }
 
     const drawSlot = (page, srcIdx, col, row, isBack) => {
       const drawCol = (isBack && flipMode === 'long') ? (cols - 1 - col) : col;
@@ -194,22 +210,24 @@ generateBtn.addEventListener('click', async () => {
 
       if (srcIdx !== null && srcIdx < totalSrc) {
         const emb = embedded[srcIdx];
-        const pad = drawBorder ? 3 : 0;
-        let w, h;
-        if (fillCell) {
-          w = cellW - pad * 2;
-          h = cellH - pad * 2;
-        } else {
-          const scale = Math.min((cellW - pad * 2) / emb.width, (cellH - pad * 2) / emb.height);
-          w = emb.width * scale;
-          h = emb.height * scale;
+        if (emb) {
+          const pad = drawBorder ? 3 : 0;
+          let w, h;
+          if (fillCell) {
+            w = cellW - pad * 2;
+            h = cellH - pad * 2;
+          } else {
+            const scale = Math.min((cellW - pad * 2) / emb.width, (cellH - pad * 2) / emb.height);
+            w = emb.width * scale;
+            h = emb.height * scale;
+          }
+          page.drawPage(emb, {
+            x: x + (cellW - w) / 2,
+            y: y + (cellH - h) / 2,
+            width: w,
+            height: h
+          });
         }
-        page.drawPage(emb, {
-          x: x + (cellW - w) / 2,
-          y: y + (cellH - h) / 2,
-          width: w,
-          height: h
-        });
 
         if (showPageNum && font) {
           const label = String(srcIdx + 1);
@@ -286,7 +304,9 @@ generateBtn.addEventListener('click', async () => {
     resultStats.textContent = `${totalSrc} पेजेस → ${outDoc.getPageCount()} A4 पेजेस`;
     resultSection.hidden = false;
     progressBar.style.width = '100%';
-    setStatus('फायनल PDF तयार आहे! खाली प्रिव्ह्यू तपासा आणि डाऊनलोड करा.', 'ok');
+
+    const extraMsg = skippedCount > 0 ? ` (${skippedCount} कोरे/रिकामे बॉक्स सुरक्षितपणे वगळले आहेत.)` : '';
+    setStatus(`फायनल PDF तयार आहे!${extraMsg} खाली प्रिव्ह्यू तपासा आणि डाऊनलोड करा.`, 'ok');
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (err) {
     console.error(err);
