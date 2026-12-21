@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>मायक्रो झेरॉक्स PDF स्टुडिओ</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=3" />
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 </head>
 <body>
@@ -86,7 +86,26 @@
         </div>
       </section>
 
-      <!-- Step 4: Extras -->
+      <!-- Step 4: Insert Blank White Pages -->
+      <section class="section box-panel">
+        <div class="field">
+          <label for="blankPagesInput">कोरी पांढरी पाने (Blank White Pages) जोडा (ऐच्छिक)</label>
+          <input
+            type="text"
+            id="blankPagesInput"
+            class="text-input"
+            placeholder="उदा. 18 किंवा 18:3 किंवा 5, 18:2"
+          />
+          <div class="hint" style="margin-top: 6px;">
+            • <strong>18</strong> = 18 व्या पानानंतर 1 कोरे पान (19 नंबरला)<br />
+            • <strong>18:3</strong> = 18 व्या पानानंतर 3 कोरी पाने<br />
+            • <strong>5, 18:2</strong> = एकाच वेळी वेगवेगळ्या ठिकाणी कोरी पाने<br />
+            • <strong>0:1</strong> = अगदी सुरुवातीला 1 कोरे पान
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 5: Extras -->
       <section class="section">
         <div class="grid-2">
           <div class="field">
@@ -115,7 +134,7 @@
         </div>
       </section>
 
-      <!-- Step 5: Layout Guide Preview -->
+      <!-- Step 6: Layout Guide Preview -->
       <section class="section preview-section">
         <div class="preview-header">
           <span>लेआउट गाईड (कोणते पेज कुठे येणार)</span>
@@ -131,7 +150,7 @@
       </div>
       <div id="status" class="status"></div>
 
-      <!-- Step 6: Actual Generated PDF Preview & Download -->
+      <!-- Step 7: Actual Generated PDF Preview & Download -->
       <section id="resultSection" class="result-section" hidden>
         <div class="result-header">
           <span>✅ तुमची फायनल PDF तयार आहे!</span>
@@ -150,7 +169,7 @@
     </footer>
   </div>
 
-  <!-- ?v=2 मुळे मोबाईल ब्राउझर जुना कोड न वापरता नवीन अपडेटेड app.js लोड करतो -->
-  <script src="app.js?v=2"></script>
+  <!-- ?v=3 मुळे मोबाईल ब्राउझर नवीन अपडेटेड app.js लोड करतो -->
+  <script src="app.js?v=3"></script>
 </body>
 </html>
