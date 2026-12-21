@@ -155,7 +155,7 @@ function renderPreview() {
 [layoutEl, orientationEl, duplexEl, flipModeEl].forEach(input => input.addEventListener('change', renderPreview));
 renderPreview();
 
-// Generate High-Quality PDF & Preview (Blank-Page Safe + Custom Blank Page Insertion)
+// Generate High-Quality PDF & Preview (Blank-Page Safe + Continuous Page Numbering)
 generateBtn.addEventListener('click', async () => {
   if (!selectedFile) {
     setStatus('कृपया आधी वरच्या प्लस (＋) बटणावरून PDF निवडा.', 'err');
@@ -210,7 +210,7 @@ generateBtn.addEventListener('click', async () => {
     if (blankRules.has(0)) {
       const c = blankRules.get(0);
       for (let b = 0; b < c; b++) {
-        sequence.push({ emb: null, origNum: null, isAddedBlank: true });
+        sequence.push({ emb: null, isAddedBlank: true });
         addedBlanks++;
       }
     }
@@ -230,14 +230,14 @@ generateBtn.addEventListener('click', async () => {
         skippedCount++;
       }
 
-      sequence.push({ emb: embPage, origNum: i + 1, isAddedBlank: false });
+      sequence.push({ emb: embPage, isAddedBlank: false });
 
       // Blank pages requested after original page (i + 1)
       const pageNo = i + 1;
       if (blankRules.has(pageNo)) {
         const c = blankRules.get(pageNo);
         for (let b = 0; b < c; b++) {
-          sequence.push({ emb: null, origNum: null, isAddedBlank: true });
+          sequence.push({ emb: null, isAddedBlank: true });
           addedBlanks++;
         }
       }
@@ -283,9 +283,9 @@ generateBtn.addEventListener('click', async () => {
           });
         }
 
-        // Only print original page number on original pages, not on added blank pages
-        if (showPageNum && font && item && item.origNum !== null) {
-          page.drawText(String(item.origNum), { x: x + 4, y: y + 4, size: 7, font, color: numColor });
+        // नवीन ॲड केलेल्या कोऱ्या पानांसह सर्वांना सलग नंबर (1, 2, ... 21, 22, 23, 24...)
+        if (showPageNum && font) {
+          page.drawText(String(seqIdx + 1), { x: x + 4, y: y + 4, size: 7, font, color: numColor });
         }
       }
     };
