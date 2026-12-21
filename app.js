@@ -23,9 +23,16 @@ const generateBtn = el('generateBtn');
 const progressWrap = el('progressWrap');
 const progressBar = el('progressBar');
 const statusEl = el('status');
+const resultSection = el('resultSection');
+const resultStats = el('resultStats');
+const pdfPreviewFrame = el('pdfPreviewFrame');
+const downloadBtn = el('downloadBtn');
+const openTabBtn = el('openTabBtn');
 const themeToggle = el('themeToggle');
 
 let selectedFile = null;
+let generatedPdfUrl = null;
+let generatedFileName = 'micro_xerox.pdf';
 
 // Theme Toggle
 themeToggle.addEventListener('click', () => {
@@ -43,7 +50,7 @@ function getGrid(count, orientation) {
   return orientation === 'portrait' ? portrait[count] : landscape[count];
 }
 
-// Drag & Drop / File Pick
+// File Picker & Drag/Drop
 pdfFileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
 dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
@@ -62,6 +69,7 @@ function handleFile(file) {
   fileNameEl.textContent = file.name;
   fileInfoEl.textContent = `साईझ: ${(file.size / 1024 / 1024).toFixed(2)} MB • तयार आहे!`;
   statusEl.className = 'status';
+  resultSection.hidden = true;
 }
 
 function setStatus(msg, type) {
@@ -69,7 +77,7 @@ function setStatus(msg, type) {
   statusEl.className = `status ${type}`;
 }
 
-// Live Visual Preview
+// Live Layout Guide
 function renderPreview() {
   const count = parseInt(layoutEl.value, 10);
   const orientation = orientationEl.value;
@@ -125,10 +133,10 @@ function renderPreview() {
 [layoutEl, orientationEl, duplexEl, flipModeEl].forEach(input => input.addEventListener('change', renderPreview));
 renderPreview();
 
-// Generate PDF
+// Generate High-Quality PDF & Preview
 generateBtn.addEventListener('click', async () => {
   if (!selectedFile) {
-    setStatus('कृपया आधी PDF फाईल निवडा.', 'err');
+    setStatus('कृपया आधी वरच्या प्लस (＋) बटणावरून PDF निवडा.', 'err');
     return;
   }
   if (typeof PDFLib === 'undefined') {
@@ -138,8 +146,9 @@ generateBtn.addEventListener('click', async () => {
 
   generateBtn.disabled = true;
   progressWrap.hidden = false;
-  progressBar.style.width = '10%';
+  progressBar.style.width = '15%';
   setStatus('PDF वाचली जात आहे...', 'info');
+  resultSection.hidden = true;
 
   try {
     const countPerSheet = parseInt(layoutEl.value, 10);
@@ -162,16 +171,16 @@ generateBtn.addEventListener('click', async () => {
     const bytes = await selectedFile.arrayBuffer();
     const srcDoc = await PDFLib.PDFDocument.load(bytes);
     const totalSrc = srcDoc.getPageCount();
-    progressBar.style.width = '30%';
+    progressBar.style.width = '35%';
 
     const outDoc = await PDFLib.PDFDocument.create();
     const font = showPageNum ? await outDoc.embedFont(PDFLib.StandardFonts.HelveticaBold) : null;
     const embedded = await outDoc.embedPdf(srcDoc, srcDoc.getPageIndices());
-    const borderColor = PDFLib.rgb(0.6, 0.6, 0.6);
+    const borderColor = PDFLib.rgb(0.55, 0.55, 0.55);
     const numColor = PDFLib.rgb(0.15, 0.15, 0.15);
 
-    progressBar.style.width = '55%';
-    setStatus('पेजेसची रचना केली जात आहे...', 'info');
+    progressBar.style.width = '60%';
+    setStatus('हाय-क्वालिटी A4 पेजेस तयार होत आहेत...', 'info');
 
     const drawSlot = (page, srcIdx, col, row, isBack) => {
       const drawCol = (isBack && flipMode === 'long') ? (cols - 1 - col) : col;
@@ -212,16 +221,8 @@ generateBtn.addEventListener('click', async () => {
     if (isDuplex) {
       const pairPerSheet = countPerSheet * 2;
       const totalPairs = Math.ceil(totalSrc / pairPerSheet);
-      const frontSheets = [];
-      const backSheets = [];
-
-      for (let s = 0; s < totalPairs; s++) {
-        const fPage = duplexOrder === 'alternating' ? outDoc.addPage([A4_W, A4_H]) : PDFLib.PDFDocument;
-        frontSheets.push(s);
-      }
 
       if (duplexOrder === 'alternating') {
-        outDoc.getPages().forEach(() => outDoc.removePage(0));
         for (let s = 0; s < totalPairs; s++) {
           const frontPage = outDoc.addPage([A4_W, A4_H]);
           const backPage = outDoc.addPage([A4_W, A4_H]);
@@ -236,8 +237,6 @@ generateBtn.addEventListener('click', async () => {
           }
         }
       } else {
-        outDoc.getPages().forEach(() => outDoc.removePage(0));
-        // आधी सर्व पुढची बाजू
         for (let s = 0; s < totalPairs; s++) {
           const frontPage = outDoc.addPage([A4_W, A4_H]);
           const base = s * pairPerSheet;
@@ -248,7 +247,6 @@ generateBtn.addEventListener('click', async () => {
             drawSlot(frontPage, fIdx < totalSrc ? fIdx : null, col, row, false);
           }
         }
-        // नंतर सर्व मागची बाजू
         for (let s = 0; s < totalPairs; s++) {
           const backPage = outDoc.addPage([A4_W, A4_H]);
           const base = s * pairPerSheet;
@@ -277,24 +275,40 @@ generateBtn.addEventListener('click', async () => {
     progressBar.style.width = '90%';
     const pdfBytes = await outDoc.save();
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
-    const url = URL.createObjectURL(blob);
 
-    const a = document.createElement('a');
-    a.href = url;
+    if (generatedPdfUrl) URL.revokeObjectURL(generatedPdfUrl);
+    generatedPdfUrl = URL.createObjectURL(blob);
+
     const baseName = selectedFile.name.replace(/\.pdf$/i, '');
-    a.download = `${baseName}_micro_${countPerSheet}up${isDuplex ? '_duplex' : '_single'}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    generatedFileName = `${baseName}_micro_${countPerSheet}up${isDuplex ? '_duplex' : '_single'}.pdf`;
 
+    pdfPreviewFrame.src = generatedPdfUrl;
+    resultStats.textContent = `${totalSrc} पेजेस → ${outDoc.getPageCount()} A4 पेजेस`;
+    resultSection.hidden = false;
     progressBar.style.width = '100%';
-    setStatus(`झाले! एकूण ${totalSrc} पेजेसचे ${outDoc.getPageCount()} A4 पेजेसमध्ये रूपांतर करून PDF डाऊनलोड केली आहे.`, 'ok');
+    setStatus('फायनल PDF तयार आहे! खाली प्रिव्ह्यू तपासा आणि डाऊनलोड करा.', 'ok');
+    resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (err) {
     console.error(err);
     setStatus('त्रुटी आली: ' + (err.message || 'PDF प्रोसेस करता आली नाही.'), 'err');
   } finally {
     generateBtn.disabled = false;
-    setTimeout(() => { progressWrap.hidden = true; progressBar.style.width = '0%'; }, 1200);
+    setTimeout(() => { progressWrap.hidden = true; progressBar.style.width = '0%'; }, 1000);
   }
+});
+
+// Download Button
+downloadBtn.addEventListener('click', () => {
+  if (!generatedPdfUrl) return;
+  const a = document.createElement('a');
+  a.href = generatedPdfUrl;
+  a.download = generatedFileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+// Open in New Tab (Mobile friendly full preview)
+openTabBtn.addEventListener('click', () => {
+  if (generatedPdfUrl) window.open(generatedPdfUrl, '_blank');
 });
