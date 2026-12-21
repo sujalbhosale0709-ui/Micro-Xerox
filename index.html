@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>मायक्रो झेरॉक्स PDF स्टुडिओ</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+</head>
+<body>
+  <div class="app-wrapper">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-icon">📄</div>
+        <div>
+          <h1>मायक्रो झेरॉक्स स्टुडिओ</h1>
+          <p>सिम्पल • बॅक-टू-बॅक • A4 ग्रिड PDF मेकर</p>
+        </div>
+      </div>
+      <button id="themeToggle" class="icon-btn" title="डार्क/लाईट मोड बदला">🌓</button>
+    </header>
+
+    <main class="card">
+      <!-- Step 1: Upload -->
+      <section class="section">
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="pdfFile" accept="application/pdf" hidden />
+          <div class="drop-icon">⬆️</div>
+          <div class="drop-title" id="fileName">PDF फाईल निवडा किंवा इथे ड्रॉप करा</div>
+          <div class="drop-sub" id="fileInfo">तुमची फाईल फक्त तुमच्या मोबाईलमध्येच प्रोसेस होते (100% सुरक्षित)</div>
+        </label>
+      </section>
+
+      <!-- Step 2: Grid & Paper -->
+      <section class="grid-2">
+        <div class="field">
+          <label for="layout">एका A4 वर किती पेजेस?</label>
+          <select id="layout">
+            <option value="2">2 पेजेस (1 × 2)</option>
+            <option value="4">4 पेजेस (2 × 2)</option>
+            <option value="6" selected>6 पेजेस (2 × 3)</option>
+            <option value="8">8 पेजेस (2 × 4)</option>
+            <option value="9">9 पेजेस (3 × 3)</option>
+            <option value="12">12 पेजेस (3 × 4)</option>
+            <option value="16">16 पेजेस (4 × 4)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="orientation">कागदाची दिशा (A4)</label>
+          <select id="orientation">
+            <option value="portrait" selected>उभा (Portrait)</option>
+            <option value="landscape">आडवा (Landscape)</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Step 3: Back-to-Back (Duplex) -->
+      <section class="section box-panel">
+        <div class="toggle-row">
+          <div>
+            <strong>बॅक-टू-बॅक (Duplex) प्रिंट</strong>
+            <div class="hint">चालू: 1 च्या मागे 2, 3 च्या मागे 4 | बंद: सरळ सिंगल-साइड</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="duplex" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div id="duplexOptions" class="sub-options">
+          <div class="field">
+            <label for="flipMode">कागद कसा उलटा करणार? (Print Flip)</label>
+            <select id="flipMode">
+              <option value="long" selected>लांब बाजूने (Long Edge / बुक स्टाईल)</option>
+              <option value="short">आखूड बाजूने (Short Edge)</option>
+            </select>
+          </div>
+          <div class="field" style="margin-top: 10px;">
+            <label for="duplexOrder">PDF मधील पेजेसचा क्रम</label>
+            <select id="duplexOrder">
+              <option value="alternating" selected>एक पुढचे, एक मागचे (Front, Back, Front, Back...)</option>
+              <option value="split">आधी सर्व पुढची, नंतर सर्व मागची (All Fronts → All Backs)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 4: Classic Extras -->
+      <section class="section">
+        <div class="grid-2">
+          <div class="field">
+            <label for="marginRange">बाहेरील मार्जिन: <span id="marginVal">12</span> pt</label>
+            <input type="range" id="marginRange" min="0" max="36" value="12" />
+          </div>
+          <div class="field">
+            <label for="gapRange">कार्डामधील अंतर (Gap): <span id="gapVal">4</span> pt</label>
+            <input type="range" id="gapRange" min="0" max="20" value="4" />
+          </div>
+        </div>
+
+        <div class="checks-row">
+          <label class="check-item">
+            <input type="checkbox" id="drawBorder" checked />
+            कापण्यासाठी बारीक बॉर्डर
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="showPageNum" />
+            कोपऱ्यात ओरिजिनल पेज नंबर
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="fillCell" />
+            फुल-बॉक्स फिट (थोडे स्ट्रेच)
+          </label>
+        </div>
+      </section>
+
+      <!-- Step 5: Live Layout Preview -->
+      <section class="section preview-section">
+        <div class="preview-header">
+          <span>लाईव्ह लेआउट प्रिव्ह्यू (शीट 1)</span>
+          <span class="badge" id="previewBadge">Duplex ON</span>
+        </div>
+        <div class="preview-grids" id="previewGrids"></div>
+      </section>
+
+      <!-- Action -->
+      <button id="generateBtn" class="primary-btn">तयार PDF डाऊनलोड करा</button>
+      <div class="progress-wrap" id="progressWrap" hidden>
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div id="status" class="status"></div>
+    </main>
+
+    <footer class="footer">
+      <strong>प्रिंट टीप:</strong> प्रिंट काढताना नेहमी <strong>Scale: 100% (Actual Size)</strong> ठेवा, म्हणजे पुढचे आणि मागचे कार्ड कापताना अचूक मॅच होतील.
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
