@@ -127,7 +127,7 @@ body {
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
-.drop-title { font-weight: 700; font-size: 1rem; }
+.drop-title { font-weight: 700; font-size: 1rem; word-break: break-word; }
 .drop-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
 
 .grid-2 {
