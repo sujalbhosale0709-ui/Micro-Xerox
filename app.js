@@ -133,7 +133,7 @@ function renderPreview() {
 [layoutEl, orientationEl, duplexEl, flipModeEl].forEach(input => input.addEventListener('change', renderPreview));
 renderPreview();
 
-// Generate High-Quality PDF & Preview (Blank-Page Safe)
+// Generate High-Quality PDF & Preview (Blank-Page & Missing Contents Safe)
 generateBtn.addEventListener('click', async () => {
   if (!selectedFile) {
     setStatus('कृपया आधी वरच्या प्लस (＋) बटणावरून PDF निवडा.', 'err');
@@ -184,10 +184,17 @@ generateBtn.addEventListener('click', async () => {
 
     for (let i = 0; i < totalSrc; i++) {
       try {
+        const srcPage = srcDoc.getPage(i);
+        // पान पूर्ण कोरे असल्यास (Contents नसल्यास) थेट वगळा
+        if (!srcPage.node.Contents()) {
+          embedded.push(null);
+          skippedCount++;
+          continue;
+        }
         const [embPage] = await outDoc.embedPdf(srcDoc, [i]);
         embedded.push(embPage);
       } catch (err) {
-        console.warn(`पान ${i + 1} कोरे किंवा एम्बेड न होणारे असल्याने रिकामा बॉक्स ठेवला आहे.`);
+        console.warn(`पान ${i + 1} वगळले:`, err.message);
         embedded.push(null);
         skippedCount++;
       }
