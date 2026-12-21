@@ -9,6 +9,7 @@
   --primary-hover: #1d4ed8;
   --success: #059669;
   --success-hover: #047857;
+  --danger: #dc2626;
   --accent-soft: #eff6ff;
   --success-bg: #ecfdf5;
   --success-text: #065f46;
@@ -129,6 +130,91 @@ body {
 
 .drop-title { font-weight: 700; font-size: 1rem; word-break: break-word; }
 .drop-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+/* Selected Files List */
+.file-list-wrap {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-alt);
+  padding: 10px 12px;
+}
+
+.file-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.clear-btn {
+  border: none;
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.file-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.file-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.file-meta strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-meta span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.file-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.mini-btn.del {
+  color: var(--danger);
+}
 
 .grid-2 {
   display: grid;
