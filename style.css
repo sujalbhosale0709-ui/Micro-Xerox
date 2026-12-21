@@ -144,15 +144,20 @@ body {
   margin-bottom: 6px;
 }
 
-select, input[type="range"] { width: 100%; }
+select, input[type="range"], .text-input { width: 100%; }
 
-select {
+select, .text-input {
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-alt);
   color: var(--text);
   font-size: 0.92rem;
+}
+
+.text-input:focus, select:focus {
+  outline: none;
+  border-color: var(--primary);
 }
 
 .box-panel {
@@ -169,7 +174,7 @@ select {
   gap: 12px;
 }
 
-.hint { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+.hint { font-size: 0.78rem; color: var(--muted); margin-top: 2px; line-height: 1.45; }
 
 .sub-options {
   margin-top: 12px;
