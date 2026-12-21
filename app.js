@@ -10,6 +10,7 @@ const duplexEl = el('duplex');
 const duplexOptionsEl = el('duplexOptions');
 const flipModeEl = el('flipMode');
 const duplexOrderEl = el('duplexOrder');
+const blankPagesInputEl = el('blankPagesInput');
 const marginRangeEl = el('marginRange');
 const gapRangeEl = el('gapRange');
 const marginValEl = el('marginVal');
@@ -48,6 +49,27 @@ function getGrid(count, orientation) {
   const portrait = { 2: [1, 2], 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3], 12: [3, 4], 16: [4, 4] };
   const landscape = { 2: [2, 1], 4: [2, 2], 6: [3, 2], 8: [4, 2], 9: [3, 3], 12: [4, 3], 16: [4, 4] };
   return orientation === 'portrait' ? portrait[count] : landscape[count];
+}
+
+// Parse blank page insertion rules (e.g. "18", "18:3", "5, 18:2", "0:1")
+function parseBlankRules(inputStr) {
+  const map = new Map();
+  if (!inputStr || !inputStr.trim()) return map;
+
+  const parts = inputStr.split(',');
+  for (const raw of parts) {
+    const token = raw.trim();
+    if (!token) continue;
+
+    const [afterStr, countStr] = token.split(':').map((s) => s.trim());
+    const afterPage = parseInt(afterStr, 10);
+    const count = countStr ? parseInt(countStr, 10) : 1;
+
+    if (!Number.isNaN(afterPage) && afterPage >= 0 && !Number.isNaN(count) && count > 0) {
+      map.set(afterPage, (map.get(afterPage) || 0) + count);
+    }
+  }
+  return map;
 }
 
 // File Picker & Drag/Drop
@@ -133,7 +155,7 @@ function renderPreview() {
 [layoutEl, orientationEl, duplexEl, flipModeEl].forEach(input => input.addEventListener('change', renderPreview));
 renderPreview();
 
-// Generate High-Quality PDF & Preview (Blank-Page & Missing Contents Safe)
+// Generate High-Quality PDF & Preview (Blank-Page Safe + Custom Blank Page Insertion)
 generateBtn.addEventListener('click', async () => {
   if (!selectedFile) {
     setStatus('कृपया आधी वरच्या प्लस (＋) बटणावरून PDF निवडा.', 'err');
@@ -156,6 +178,7 @@ generateBtn.addEventListener('click', async () => {
     const isDuplex = duplexEl.checked;
     const flipMode = flipModeEl.value;
     const duplexOrder = duplexOrderEl.value;
+    const blankRules = parseBlankRules(blankPagesInputEl.value);
     const margin = parseFloat(marginRangeEl.value);
     const gap = parseFloat(gapRangeEl.value);
     const drawBorder = drawBorderEl.checked;
@@ -178,26 +201,47 @@ generateBtn.addEventListener('click', async () => {
     const borderColor = PDFLib.rgb(0.55, 0.55, 0.55);
     const numColor = PDFLib.rgb(0.15, 0.15, 0.15);
 
-    // Embed each page safely so blank/missing-content pages become empty boxes without crashing
-    const embedded = [];
+    // Build final logical page sequence (original pages + inserted blank white pages)
+    const sequence = [];
     let skippedCount = 0;
+    let addedBlanks = 0;
+
+    // Blank pages requested before page 1 (0:X)
+    if (blankRules.has(0)) {
+      const c = blankRules.get(0);
+      for (let b = 0; b < c; b++) {
+        sequence.push({ emb: null, origNum: null, isAddedBlank: true });
+        addedBlanks++;
+      }
+    }
 
     for (let i = 0; i < totalSrc; i++) {
+      let embPage = null;
       try {
         const srcPage = srcDoc.getPage(i);
-        // पान पूर्ण कोरे असल्यास (Contents नसल्यास) थेट वगळा
         if (!srcPage.node.Contents()) {
-          embedded.push(null);
           skippedCount++;
-          continue;
+        } else {
+          const [ep] = await outDoc.embedPdf(srcDoc, [i]);
+          embPage = ep;
         }
-        const [embPage] = await outDoc.embedPdf(srcDoc, [i]);
-        embedded.push(embPage);
       } catch (err) {
         console.warn(`पान ${i + 1} वगळले:`, err.message);
-        embedded.push(null);
         skippedCount++;
       }
+
+      sequence.push({ emb: embPage, origNum: i + 1, isAddedBlank: false });
+
+      // Blank pages requested after original page (i + 1)
+      const pageNo = i + 1;
+      if (blankRules.has(pageNo)) {
+        const c = blankRules.get(pageNo);
+        for (let b = 0; b < c; b++) {
+          sequence.push({ emb: null, origNum: null, isAddedBlank: true });
+          addedBlanks++;
+        }
+      }
+
       if (i % 5 === 0 || i === totalSrc - 1) {
         const pct = 25 + Math.round(((i + 1) / totalSrc) * 45);
         progressBar.style.width = `${pct}%`;
@@ -205,7 +249,9 @@ generateBtn.addEventListener('click', async () => {
       }
     }
 
-    const drawSlot = (page, srcIdx, col, row, isBack) => {
+    const totalSeq = sequence.length;
+
+    const drawSlot = (page, seqIdx, col, row, isBack) => {
       const drawCol = (isBack && flipMode === 'long') ? (cols - 1 - col) : col;
       const drawRow = (isBack && flipMode === 'short') ? (rows - 1 - row) : row;
       const x = margin + drawCol * (cellW + gap);
@@ -215,9 +261,10 @@ generateBtn.addEventListener('click', async () => {
         page.drawRectangle({ x, y, width: cellW, height: cellH, borderColor, borderWidth: 0.6 });
       }
 
-      if (srcIdx !== null && srcIdx < totalSrc) {
-        const emb = embedded[srcIdx];
-        if (emb) {
+      if (seqIdx !== null && seqIdx < totalSeq) {
+        const item = sequence[seqIdx];
+        if (item && item.emb) {
+          const emb = item.emb;
           const pad = drawBorder ? 3 : 0;
           let w, h;
           if (fillCell) {
@@ -236,16 +283,16 @@ generateBtn.addEventListener('click', async () => {
           });
         }
 
-        if (showPageNum && font) {
-          const label = String(srcIdx + 1);
-          page.drawText(label, { x: x + 4, y: y + 4, size: 7, font, color: numColor });
+        // Only print original page number on original pages, not on added blank pages
+        if (showPageNum && font && item && item.origNum !== null) {
+          page.drawText(String(item.origNum), { x: x + 4, y: y + 4, size: 7, font, color: numColor });
         }
       }
     };
 
     if (isDuplex) {
       const pairPerSheet = countPerSheet * 2;
-      const totalPairs = Math.ceil(totalSrc / pairPerSheet);
+      const totalPairs = Math.ceil(totalSeq / pairPerSheet);
 
       if (duplexOrder === 'alternating') {
         for (let s = 0; s < totalPairs; s++) {
@@ -257,8 +304,8 @@ generateBtn.addEventListener('click', async () => {
             const row = Math.floor(i / cols);
             const fIdx = base + i * 2;
             const bIdx = fIdx + 1;
-            drawSlot(frontPage, fIdx < totalSrc ? fIdx : null, col, row, false);
-            drawSlot(backPage, bIdx < totalSrc ? bIdx : null, col, row, true);
+            drawSlot(frontPage, fIdx < totalSeq ? fIdx : null, col, row, false);
+            drawSlot(backPage, bIdx < totalSeq ? bIdx : null, col, row, true);
           }
         }
       } else {
@@ -269,7 +316,7 @@ generateBtn.addEventListener('click', async () => {
             const col = i % cols;
             const row = Math.floor(i / cols);
             const fIdx = base + i * 2;
-            drawSlot(frontPage, fIdx < totalSrc ? fIdx : null, col, row, false);
+            drawSlot(frontPage, fIdx < totalSeq ? fIdx : null, col, row, false);
           }
         }
         for (let s = 0; s < totalPairs; s++) {
@@ -279,12 +326,12 @@ generateBtn.addEventListener('click', async () => {
             const col = i % cols;
             const row = Math.floor(i / cols);
             const bIdx = base + i * 2 + 1;
-            drawSlot(backPage, bIdx < totalSrc ? bIdx : null, col, row, true);
+            drawSlot(backPage, bIdx < totalSeq ? bIdx : null, col, row, true);
           }
         }
       }
     } else {
-      const totalSheets = Math.ceil(totalSrc / countPerSheet);
+      const totalSheets = Math.ceil(totalSeq / countPerSheet);
       for (let s = 0; s < totalSheets; s++) {
         const sheet = outDoc.addPage([A4_W, A4_H]);
         const base = s * countPerSheet;
@@ -292,7 +339,7 @@ generateBtn.addEventListener('click', async () => {
           const col = i % cols;
           const row = Math.floor(i / cols);
           const idx = base + i;
-          drawSlot(sheet, idx < totalSrc ? idx : null, col, row, false);
+          drawSlot(sheet, idx < totalSeq ? idx : null, col, row, false);
         }
       }
     }
@@ -308,11 +355,15 @@ generateBtn.addEventListener('click', async () => {
     generatedFileName = `${baseName}_micro_${countPerSheet}up${isDuplex ? '_duplex' : '_single'}.pdf`;
 
     pdfPreviewFrame.src = generatedPdfUrl;
-    resultStats.textContent = `${totalSrc} पेजेस → ${outDoc.getPageCount()} A4 पेजेस`;
+    resultStats.textContent = `${totalSeq} पेजेस → ${outDoc.getPageCount()} A4 पेजेस`;
     resultSection.hidden = false;
     progressBar.style.width = '100%';
 
-    const extraMsg = skippedCount > 0 ? ` (${skippedCount} कोरे/रिकामे बॉक्स सुरक्षितपणे वगळले आहेत.)` : '';
+    const notes = [];
+    if (addedBlanks > 0) notes.push(`${addedBlanks} कोरी पांढरी पाने जोडली`);
+    if (skippedCount > 0) notes.push(`${skippedCount} रिकामी पाने सुरक्षितपणे वगळली`);
+    const extraMsg = notes.length > 0 ? ` (${notes.join(', ')}).` : '';
+
     setStatus(`फायनल PDF तयार आहे!${extraMsg} खाली प्रिव्ह्यू तपासा आणि डाऊनलोड करा.`, 'ok');
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (err) {
