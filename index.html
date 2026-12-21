@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>मायक्रो झेरॉक्स PDF स्टुडिओ</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 </head>
 <body>
@@ -14,21 +14,30 @@
         <div class="logo-icon">📄</div>
         <div>
           <h1>मायक्रो झेरॉक्स स्टुडिओ</h1>
-          <p>सिम्पल • बॅक-टू-बॅक • हाय-क्वालिटी A4 PDF</p>
+          <p>मल्टिपल PDF • बॅक-टू-बॅक • हाय-क्वालिटी A4 PDF</p>
         </div>
       </div>
       <button id="themeToggle" class="icon-btn" title="डार्क/लाईट मोड बदला">🌓</button>
     </header>
 
     <main class="card">
-      <!-- Step 1: Upload with Plus Button -->
+      <!-- Step 1: Multiple PDF Upload with Plus Button -->
       <section class="section">
         <label class="dropzone" id="dropzone">
-          <input type="file" id="pdfFile" accept="application/pdf" hidden />
+          <input type="file" id="pdfFile" accept="application/pdf" multiple hidden />
           <div class="plus-btn">＋</div>
-          <div class="drop-title" id="fileName">मोबाईलमधून PDF निवडा</div>
-          <div class="drop-sub" id="fileInfo">वरील प्लस (+) बटणावर टॅप करा • 100% सुरक्षित</div>
+          <div class="drop-title" id="fileName">मोबाईलमधून एक किंवा अनेक PDF जोडा</div>
+          <div class="drop-sub" id="fileInfo">पुन्हा ＋ वर टॅप करून अजून PDF ॲड करू शकता • 100% सुरक्षित</div>
         </label>
+
+        <!-- Selected PDFs List -->
+        <div id="fileListWrap" class="file-list-wrap" hidden>
+          <div class="file-list-header">
+            <span id="fileCountLabel">निवडलेल्या PDF: 0</span>
+            <button type="button" id="clearFilesBtn" class="clear-btn">सर्व काढा</button>
+          </div>
+          <ul id="fileList" class="file-list"></ul>
+        </div>
       </section>
 
       <!-- Step 2: Grid & Paper -->
@@ -83,6 +92,16 @@
               <option value="split">आधी सर्व पुढची, नंतर सर्व मागची (All Fronts → All Backs)</option>
             </select>
           </div>
+          <div class="toggle-row" style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);">
+            <div>
+              <strong>प्रत्येक नवीन PDF नेहमी Front (पुढच्या) पानावर सुरू करा</strong>
+              <div class="hint">उदा. पहिल्या PDF ला 21 पाने असतील, तर 22 ला कोरे पान टाकून दुसरी PDF 23 (Front) वरून सुरू होईल.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="startOnFront" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
         </div>
       </section>
 
@@ -125,7 +144,7 @@
           </label>
           <label class="check-item">
             <input type="checkbox" id="showPageNum" />
-            कोपऱ्यात ओरिजिनल पेज नंबर
+            कोपऱ्यात सलग पेज नंबर
           </label>
           <label class="check-item">
             <input type="checkbox" id="fillCell" />
@@ -169,7 +188,7 @@
     </footer>
   </div>
 
-  <!-- ?v=3 मुळे मोबाईल ब्राउझर नवीन अपडेटेड app.js लोड करतो -->
-  <script src="app.js?v=3"></script>
+  <!-- ?v=4 मुळे मोबाईल ब्राउझर नवीन अपडेटेड app.js लोड करतो -->
+  <script src="app.js?v=4"></script>
 </body>
 </html>
