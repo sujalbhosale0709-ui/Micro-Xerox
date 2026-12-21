@@ -4,12 +4,17 @@ const pdfFileInput = el('pdfFile');
 const dropzone = el('dropzone');
 const fileNameEl = el('fileName');
 const fileInfoEl = el('fileInfo');
+const fileListWrapEl = el('fileListWrap');
+const fileCountLabelEl = el('fileCountLabel');
+const clearFilesBtn = el('clearFilesBtn');
+const fileListEl = el('fileList');
 const layoutEl = el('layout');
 const orientationEl = el('orientation');
 const duplexEl = el('duplex');
 const duplexOptionsEl = el('duplexOptions');
 const flipModeEl = el('flipMode');
 const duplexOrderEl = el('duplexOrder');
+const startOnFrontEl = el('startOnFront');
 const blankPagesInputEl = el('blankPagesInput');
 const marginRangeEl = el('marginRange');
 const gapRangeEl = el('gapRange');
@@ -31,7 +36,7 @@ const downloadBtn = el('downloadBtn');
 const openTabBtn = el('openTabBtn');
 const themeToggle = el('themeToggle');
 
-let selectedFile = null;
+let selectedFiles = [];
 let generatedPdfUrl = null;
 let generatedFileName = 'micro_xerox.pdf';
 
@@ -72,26 +77,90 @@ function parseBlankRules(inputStr) {
   return map;
 }
 
-// File Picker & Drag/Drop
-pdfFileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+// Multiple File Picker & Drag/Drop
+pdfFileInput.addEventListener('change', (e) => {
+  addFiles(e.target.files);
+  pdfFileInput.value = ''; // Allow picking the same file again if needed
+});
+
 dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
 dropzone.addEventListener('drop', (e) => {
   e.preventDefault();
   dropzone.classList.remove('dragover');
-  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
 });
 
-function handleFile(file) {
-  if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+clearFilesBtn.addEventListener('click', () => {
+  selectedFiles = [];
+  renderFileList();
+  resultSection.hidden = true;
+  statusEl.className = 'status';
+});
+
+function addFiles(fileListObj) {
+  let added = 0;
+  for (const file of Array.from(fileListObj)) {
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      selectedFiles.push(file);
+      added++;
+    }
+  }
+  if (added === 0) {
     setStatus('कृपया फक्त PDF फाईल निवडा.', 'err');
     return;
   }
-  selectedFile = file;
-  fileNameEl.textContent = file.name;
-  fileInfoEl.textContent = `साईझ: ${(file.size / 1024 / 1024).toFixed(2)} MB • तयार आहे!`;
   statusEl.className = 'status';
   resultSection.hidden = true;
+  renderFileList();
+}
+
+function renderFileList() {
+  if (selectedFiles.length === 0) {
+    fileListWrapEl.hidden = true;
+    fileNameEl.textContent = 'मोबाईलमधून एक किंवा अनेक PDF जोडा';
+    fileInfoEl.textContent = 'पुन्हा ＋ वर टॅप करून अजून PDF ॲड करू शकता • 100% सुरक्षित';
+    return;
+  }
+
+  fileListWrapEl.hidden = false;
+  fileCountLabelEl.textContent = `निवडलेल्या PDF: ${selectedFiles.length}`;
+  fileNameEl.textContent = `अजून PDF जोडण्यासाठी ＋ वर टॅप करा`;
+  const totalMB = selectedFiles.reduce((sum, f) => sum + f.size, 0) / 1024 / 1024;
+  fileInfoEl.textContent = `एकूण साईझ: ${totalMB.toFixed(2)} MB • तयार आहे!`;
+
+  fileListEl.innerHTML = '';
+  selectedFiles.forEach((file, idx) => {
+    const li = document.createElement('li');
+    li.className = 'file-item';
+    li.innerHTML = `
+      <div class="file-meta">
+        <strong>${idx + 1}. ${file.name}</strong>
+        <span>${(file.size / 1024 / 1024).toFixed(2)} MB</span>
+      </div>
+      <div class="file-actions">
+        <button type="button" class="mini-btn" data-act="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="वर घ्या">▲</button>
+        <button type="button" class="mini-btn" data-act="down" data-idx="${idx}" ${idx === selectedFiles.length - 1 ? 'disabled' : ''} title="खाली घ्या">▼</button>
+        <button type="button" class="mini-btn del" data-act="del" data-idx="${idx}" title="काढून टाका">✖</button>
+      </div>
+    `;
+    fileListEl.appendChild(li);
+  });
+
+  fileListEl.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.idx, 10);
+      const act = btn.dataset.act;
+      if (act === 'del') {
+        selectedFiles.splice(idx, 1);
+      } else if (act === 'up' && idx > 0) {
+        [selectedFiles[idx - 1], selectedFiles[idx]] = [selectedFiles[idx], selectedFiles[idx - 1]];
+      } else if (act === 'down' && idx < selectedFiles.length - 1) {
+        [selectedFiles[idx + 1], selectedFiles[idx]] = [selectedFiles[idx], selectedFiles[idx + 1]];
+      }
+      renderFileList();
+    });
+  });
 }
 
 function setStatus(msg, type) {
@@ -155,10 +224,10 @@ function renderPreview() {
 [layoutEl, orientationEl, duplexEl, flipModeEl].forEach(input => input.addEventListener('change', renderPreview));
 renderPreview();
 
-// Generate High-Quality PDF & Preview (Blank-Page Safe + Continuous Page Numbering)
+// Generate High-Quality PDF & Preview (Multiple PDFs + Auto Front-Side Start)
 generateBtn.addEventListener('click', async () => {
-  if (!selectedFile) {
-    setStatus('कृपया आधी वरच्या प्लस (＋) बटणावरून PDF निवडा.', 'err');
+  if (selectedFiles.length === 0) {
+    setStatus('कृपया आधी वरच्या प्लस (＋) बटणावरून किमान एक PDF निवडा.', 'err');
     return;
   }
   if (typeof PDFLib === 'undefined') {
@@ -168,8 +237,8 @@ generateBtn.addEventListener('click', async () => {
 
   generateBtn.disabled = true;
   progressWrap.hidden = false;
-  progressBar.style.width = '10%';
-  setStatus('PDF वाचली जात आहे...', 'info');
+  progressBar.style.width = '5%';
+  setStatus('PDF फाईल्स वाचल्या जात आहेत...', 'info');
   resultSection.hidden = true;
 
   try {
@@ -178,6 +247,7 @@ generateBtn.addEventListener('click', async () => {
     const isDuplex = duplexEl.checked;
     const flipMode = flipModeEl.value;
     const duplexOrder = duplexOrderEl.value;
+    const startOnFront = startOnFrontEl.checked;
     const blankRules = parseBlankRules(blankPagesInputEl.value);
     const margin = parseFloat(marginRangeEl.value);
     const gap = parseFloat(gapRangeEl.value);
@@ -191,65 +261,78 @@ generateBtn.addEventListener('click', async () => {
     const cellW = (A4_W - margin * 2 - gap * (cols - 1)) / cols;
     const cellH = (A4_H - margin * 2 - gap * (rows - 1)) / rows;
 
-    const bytes = await selectedFile.arrayBuffer();
-    const srcDoc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
-    const totalSrc = srcDoc.getPageCount();
-    progressBar.style.width = '25%';
-
     const outDoc = await PDFLib.PDFDocument.create();
     const font = showPageNum ? await outDoc.embedFont(PDFLib.StandardFonts.HelveticaBold) : null;
     const borderColor = PDFLib.rgb(0.55, 0.55, 0.55);
     const numColor = PDFLib.rgb(0.15, 0.15, 0.15);
 
-    // Build final logical page sequence (original pages + inserted blank white pages)
     const sequence = [];
     let skippedCount = 0;
     let addedBlanks = 0;
+    let autoFrontBlanks = 0;
+    let totalOrigPages = 0;
 
-    // Blank pages requested before page 1 (0:X)
+    // 1. Combine all selected PDFs in order
+    for (let fIdx = 0; fIdx < selectedFiles.length; fIdx++) {
+      const file = selectedFiles[fIdx];
+
+      // नवीन PDF सुरू होण्यापूर्वी बॅक-टू-बॅक ऑन असल्यास:
+      // जर आधीची एकूण पेजेस विषम (Odd) असतील (म्हणजे पुढचे पान Back Side वर येत असेल),
+      // तर एक कोरे पांढरे पान टाकून नवीन PDF नेहमी Front Side वर सुरू करा.
+      if (fIdx > 0 && isDuplex && startOnFront && sequence.length % 2 === 1) {
+        sequence.push({ emb: null, isAutoBlank: true });
+        autoFrontBlanks++;
+      }
+
+      const bytes = await file.arrayBuffer();
+      const srcDoc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+      const pageCount = srcDoc.getPageCount();
+      totalOrigPages += pageCount;
+
+      for (let p = 0; p < pageCount; p++) {
+        let embPage = null;
+        try {
+          const srcPage = srcDoc.getPage(p);
+          if (!srcPage.node.Contents()) {
+            skippedCount++;
+          } else {
+            const [ep] = await outDoc.embedPdf(srcDoc, [p]);
+            embPage = ep;
+          }
+        } catch (err) {
+          console.warn(`${file.name} - पान ${p + 1} वगळले:`, err.message);
+          skippedCount++;
+        }
+        sequence.push({ emb: embPage, isAutoBlank: false });
+
+        const pct = 5 + Math.round(((fIdx + (p + 1) / pageCount) / selectedFiles.length) * 65);
+        progressBar.style.width = `${pct}%`;
+        setStatus(`PDF ${fIdx + 1}/${selectedFiles.length} मधील पान ${p + 1}/${pageCount} प्रोसेस होत आहे...`, 'info');
+      }
+    }
+
+    // 2. Apply manual blank white page rules (e.g. "0:1, 18:2") on the combined sequence
+    const finalSequence = [];
     if (blankRules.has(0)) {
       const c = blankRules.get(0);
       for (let b = 0; b < c; b++) {
-        sequence.push({ emb: null, isAddedBlank: true });
+        finalSequence.push({ emb: null, isAddedBlank: true });
         addedBlanks++;
       }
     }
-
-    for (let i = 0; i < totalSrc; i++) {
-      let embPage = null;
-      try {
-        const srcPage = srcDoc.getPage(i);
-        if (!srcPage.node.Contents()) {
-          skippedCount++;
-        } else {
-          const [ep] = await outDoc.embedPdf(srcDoc, [i]);
-          embPage = ep;
-        }
-      } catch (err) {
-        console.warn(`पान ${i + 1} वगळले:`, err.message);
-        skippedCount++;
-      }
-
-      sequence.push({ emb: embPage, isAddedBlank: false });
-
-      // Blank pages requested after original page (i + 1)
-      const pageNo = i + 1;
-      if (blankRules.has(pageNo)) {
-        const c = blankRules.get(pageNo);
+    for (let i = 0; i < sequence.length; i++) {
+      finalSequence.push(sequence[i]);
+      const seqNum = i + 1;
+      if (blankRules.has(seqNum)) {
+        const c = blankRules.get(seqNum);
         for (let b = 0; b < c; b++) {
-          sequence.push({ emb: null, isAddedBlank: true });
+          finalSequence.push({ emb: null, isAddedBlank: true });
           addedBlanks++;
         }
       }
-
-      if (i % 5 === 0 || i === totalSrc - 1) {
-        const pct = 25 + Math.round(((i + 1) / totalSrc) * 45);
-        progressBar.style.width = `${pct}%`;
-        setStatus(`पेजेस प्रोसेस होत आहेत (${i + 1}/${totalSrc})...`, 'info');
-      }
     }
 
-    const totalSeq = sequence.length;
+    const totalSeq = finalSequence.length;
 
     const drawSlot = (page, seqIdx, col, row, isBack) => {
       const drawCol = (isBack && flipMode === 'long') ? (cols - 1 - col) : col;
@@ -262,7 +345,7 @@ generateBtn.addEventListener('click', async () => {
       }
 
       if (seqIdx !== null && seqIdx < totalSeq) {
-        const item = sequence[seqIdx];
+        const item = finalSequence[seqIdx];
         if (item && item.emb) {
           const emb = item.emb;
           const pad = drawBorder ? 3 : 0;
@@ -344,23 +427,25 @@ generateBtn.addEventListener('click', async () => {
       }
     }
 
-    progressBar.style.width = '90%';
+    progressBar.style.width = '92%';
     const pdfBytes = await outDoc.save();
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
 
     if (generatedPdfUrl) URL.revokeObjectURL(generatedPdfUrl);
     generatedPdfUrl = URL.createObjectURL(blob);
 
-    const baseName = selectedFile.name.replace(/\.pdf$/i, '');
-    generatedFileName = `${baseName}_micro_${countPerSheet}up${isDuplex ? '_duplex' : '_single'}.pdf`;
+    const firstName = selectedFiles[0].name.replace(/\.pdf$/i, '');
+    const suffix = selectedFiles.length > 1 ? `_plus_${selectedFiles.length - 1}more` : '';
+    generatedFileName = `${firstName}${suffix}_micro_${countPerSheet}up${isDuplex ? '_duplex' : '_single'}.pdf`;
 
     pdfPreviewFrame.src = generatedPdfUrl;
-    resultStats.textContent = `${totalSeq} पेजेस → ${outDoc.getPageCount()} A4 पेजेस`;
+    resultStats.textContent = `${selectedFiles.length} PDF (${totalSeq} पेजेस) → ${outDoc.getPageCount()} A4 पेजेस`;
     resultSection.hidden = false;
     progressBar.style.width = '100%';
 
     const notes = [];
-    if (addedBlanks > 0) notes.push(`${addedBlanks} कोरी पांढरी पाने जोडली`);
+    if (autoFrontBlanks > 0) notes.push(`नवीन PDF फ्रंटवर सुरू होण्यासाठी ${autoFrontBlanks} ऑटो कोरी पाने जोडली`);
+    if (addedBlanks > 0) notes.push(`${addedBlanks} मॅन्युअल कोरी पाने जोडली`);
     if (skippedCount > 0) notes.push(`${skippedCount} रिकामी पाने सुरक्षितपणे वगळली`);
     const extraMsg = notes.length > 0 ? ` (${notes.join(', ')}).` : '';
 
